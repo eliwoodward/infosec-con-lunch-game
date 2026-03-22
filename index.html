@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Infosec Con: Lunch Rush</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap');
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0a0a0a;
+  color: #e0e0e0;
+  font-family: 'Share Tech Mono', monospace;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#game-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+#top-bar {
+  height: 32px;
+  background: #111;
+  border-bottom: 2px solid #333;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 11px;
+  color: #888;
+  flex-shrink: 0;
+  z-index: 10;
+}
+#top-bar .title {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 9px;
+  color: #00ff88;
+  letter-spacing: 1px;
+}
+#game-area {
+  flex: 1;
+  display: flex;
+  position: relative;
+}
+canvas#gameCanvas {
+  flex: 1;
+  display: block;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+#hud {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 80px;
+  background: linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.7), transparent);
+  display: flex;
+  align-items: flex-end;
+  padding: 10px 20px;
+  gap: 30px;
+  z-index: 5;
+  pointer-events: none;
+}
+.hud-block { display: flex; flex-direction: column; gap: 3px; }
+.hud-label {
+  font-size: 9px;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-family: 'Press Start 2P', monospace;
+}
+.hud-value {
+  font-size: 22px;
+  font-weight: bold;
+  color: #00ff88;
+  font-family: 'Share Tech Mono', monospace;
+}
+.hud-value.danger { color: #ff4444; }
+.hud-value.warning { color: #ffaa00; }
+#blood-sugar-bar-container { flex: 1; max-width: 300px; }
+#blood-sugar-bar {
+  width: 100%;
+  height: 14px;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 2px;
+  overflow: hidden;
+}
+#blood-sugar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff4444, #ffaa00, #00ff88);
+  transition: width 0.3s;
+  border-radius: 1px;
+}
+#minimap-container {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 10;
+  border: 2px solid #333;
+  background: rgba(0,0,0,0.8);
+  border-radius: 4px;
+  overflow: hidden;
+}
+canvas#minimap { display: block; image-rendering: pixelated; }
+.screen-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  background: rgba(0,0,0,0.92);
+}
+.screen-overlay.hidden { display: none; }
+#menu-screen .logo {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 28px;
+  color: #00ff88;
+  text-align: center;
+  line-height: 1.6;
+  margin-bottom: 10px;
+  text-shadow: 0 0 20px rgba(0,255,136,0.5), 0 0 40px rgba(0,255,136,0.2);
+}
+#menu-screen .subtitle {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 14px;
+  color: #ff6644;
+  margin-bottom: 40px;
+  text-shadow: 0 0 10px rgba(255,102,68,0.4);
+}
+#menu-screen .tagline {
+  font-size: 14px;
+  color: #888;
+  margin-bottom: 40px;
+  text-align: center;
+  max-width: 500px;
+  line-height: 1.6;
+}
+.difficulty-selector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 30px;
+  gap: 10px;
+}
+.difficulty-selector .diff-label {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  color: #666;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.difficulty-options {
+  display: flex;
+  gap: 4px;
+  background: #111;
+  border: 2px solid #333;
+  border-radius: 6px;
+  padding: 4px;
+}
+.diff-btn {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  padding: 10px 28px;
+  border: none;
+  background: transparent;
+  color: #555;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+.diff-btn:hover { color: #aaa; background: #1a1a1a; }
+.diff-btn.active {
+  background: #00ff88;
+  color: #000;
+  box-shadow: 0 0 15px rgba(0,255,136,0.3);
+}
+.diff-btn.active.hard-active {
+  background: #ff4444;
+  color: #fff;
+  box-shadow: 0 0 15px rgba(255,68,68,0.3);
+}
+.diff-desc { font-size: 11px; color: #555; height: 16px; transition: all 0.2s; }
+.menu-btn {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 14px;
+  padding: 16px 50px;
+  border: 2px solid #00ff88;
+  background: transparent;
+  color: #00ff88;
+  cursor: pointer;
+  margin: 8px;
+  transition: all 0.2s;
+  letter-spacing: 1px;
+}
+.menu-btn:hover {
+  background: #00ff88;
+  color: #000;
+  box-shadow: 0 0 20px rgba(0,255,136,0.4);
+}
+.menu-btn.secondary {
+  border-color: #555;
+  color: #888;
+  font-size: 10px;
+  padding: 12px 30px;
+}
+.menu-btn.secondary:hover {
+  border-color: #00ff88;
+  color: #00ff88;
+  background: transparent;
+}
+#gameover-screen .result {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 24px;
+  margin-bottom: 20px;
+  text-align: center;
+  line-height: 1.6;
+}
+#gameover-screen .result.win { color: #00ff88; }
+#gameover-screen .result.lose { color: #ff4444; }
+#gameover-screen .detail {
+  font-size: 14px;
+  color: #888;
+  margin-bottom: 40px;
+  text-align: center;
+  max-width: 500px;
+  line-height: 1.6;
+}
+.controls-info {
+  position: absolute;
+  bottom: 30px;
+  font-size: 10px;
+  color: #444;
+  text-align: center;
+  font-family: 'Press Start 2P', monospace;
+  line-height: 2;
+}
+.powerup-flash {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.powerup-flash.coffee { background: radial-gradient(ellipse at center, rgba(139,69,19,0.3), transparent 70%); }
+.powerup-flash.snack { background: radial-gradient(ellipse at center, rgba(0,255,136,0.2), transparent 70%); }
+.powerup-flash.badge-scan { background: radial-gradient(ellipse at center, rgba(255,0,0,0.3), transparent 70%); }
+#message-display {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Press Start 2P', monospace;
+  font-size: 14px;
+  color: #fff;
+  text-shadow: 0 0 10px rgba(255,255,255,0.5), 2px 2px 0 #000;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  text-align: center;
+  max-width: 80%;
+}
+#message-display.visible { opacity: 1; }
+#goal-indicator {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  color: #00ff88;
+  text-shadow: 0 0 10px rgba(0,255,136,0.6);
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+  text-align: center;
+}
+#goal-indicator.visible { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div id="top-bar">
+    <span class="title">INFOSEC CON: LUNCH RUSH</span>
+    <span id="fps-counter">60 FPS</span>
+  </div>
+  <div id="game-area">
+    <canvas id="gameCanvas"></canvas>
+    <div id="minimap-container">
+      <canvas id="minimap" width="160" height="160"></canvas>
+    </div>
+    <div id="hud">
+      <div class="hud-block">
+        <span class="hud-label">Blood Sugar</span>
+        <div id="blood-sugar-bar-container">
+          <div id="blood-sugar-bar">
+            <div id="blood-sugar-fill" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Level</span>
+        <span class="hud-value" id="hud-level">100</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Score</span>
+        <span class="hud-value" id="hud-score">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Badges Lost</span>
+        <span class="hud-value" id="hud-badges">0</span>
+      </div>
+    </div>
+    <div class="powerup-flash coffee" id="flash-coffee"></div>
+    <div class="powerup-flash snack" id="flash-snack"></div>
+    <div class="powerup-flash badge-scan" id="flash-badge"></div>
+    <div id="message-display"></div>
+    <div id="goal-indicator">&#x25BC; LUNCH BUFFET AHEAD &#x25BC;</div>
+  </div>
+  <div class="screen-overlay" id="menu-screen">
+    <div class="logo">INFOSEC CON<br>LUNCH RUSH</div>
+    <div class="subtitle">&#9608; WOLFENSTEIN EDITION &#9608;</div>
+    <div class="tagline">
+      You're starving at a security conference. Navigate the expo hall,
+      dodge badge-scanning salespeople and your chatty boss, and reach the
+      lunch counter before your blood sugar crashes.
+    </div>
+    <div class="difficulty-selector">
+      <span class="diff-label">Select Difficulty</span>
+      <div class="difficulty-options">
+        <button class="diff-btn active" id="diff-normal" onclick="selectDifficulty('normal')">NORMAL</button>
+        <button class="diff-btn" id="diff-hard" onclick="selectDifficulty('hard')">HARD</button>
+      </div>
+      <div class="diff-desc" id="diff-desc">3 min blood sugar &#8226; Normal NPC speed</div>
+    </div>
+    <button class="menu-btn" onclick="startGame()">START GAME</button>
+    <div class="controls-info">
+      WASD / ARROWS = MOVE &nbsp;&nbsp; MOUSE = LOOK<br>
+      SHIFT = SPRINT &nbsp;&nbsp; ESC = PAUSE
+    </div>
+  </div>
+  <div class="screen-overlay hidden" id="gameover-screen">
+    <div class="result" id="gameover-result"></div>
+    <div class="detail" id="gameover-detail"></div>
+    <button class="menu-btn" onclick="restartGame()">PLAY AGAIN</button>
+    <button class="menu-btn secondary" onclick="showMenu()">MAIN MENU</button>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const minimapCanvas = document.getElementById('minimap');
+const minimapCtx = minimapCanvas.getContext('2d');
+
+const FOV = Math.PI / 3;
+const HALF_FOV = FOV / 2;
+const MOVE_SPEED = 0.45;
+const SPRINT_MULT = 1.6;
+const ROT_SPEED = 0.018;
+const MOUSE_SENS = 0.0008;
+const BS_DRAIN_RATE = 0.0093;  // ~3 min at 60fps
+const BS_DRAIN_HARD = 0.017;   // ~100s at 60fps
+const NPC_SPEED = 0.4;
+const NPC_DETECT_RANGE = 6.0;
+const COFFEE_BOOST_DURATION = 360;
+const COFFEE_SPEED_MULT = 1.6;
+const NPC_RETREAT_SPEED = 1.2;
+const NPC_RETREAT_DURATION = 180;
+
+// MAP: 1-4=walls, 5=lunch counter wall, 6=lunch floor (goal+walkable)
+const MAP_RAW = [
+  "11111111111111111111111111111",
+  "1P0000000100000000010000000C1",
+  "10000000010000C00001000000001",
+  "10002000010000000001000020001",
+  "10000000000000000000000000001",
+  "10000000000000000000000000001",
+  "1000000S000000000000000S0001",
+  "11111000111000010001110001111",
+  "10000000000000010000000000001",
+  "10K00000000A0001000000000K01",
+  "10000300010000010001000030001",
+  "10000000010000010001000000001",
+  "10000000000000000000000000001",
+  "10000000000000000000000000001",
+  "11100011100000B00000011000111",
+  "10000000000000000000000000001",
+  "10000000000000000000000000001",
+  "1000S00000000000000000S00001",
+  "10000000010000000001000000001",
+  "100000A0010000000001000A00001",
+  "10000000010000K000010000000C1",
+  "10000200010000000001000020001",
+  "10000000000000000000000000001",
+  "10000000000000000000000000001",
+  "10000000000000000000000000001",
+  "11111000111111111111110001111",
+  "1K000000000000000000000000K1",
+  "10000000000000000000000000001",
+  "10000A000000000000000000A0001",
+  "10000000000000000000000000001",
+  "10000000044440044440000000001",
+  "10000000040660066604000000001",
+  "10000000040665566604000000001",
+  "10000000040655555604000000001",
+  "11111111144444444441111111111",
+];
+
+const MAP_H = MAP_RAW.length;
+const MAP_W = MAP_RAW[0].length;
+const map = [];
+let playerStartX = 1.5, playerStartY = 1.5;
+const npcSpawns = [];
+const powerupSpawns = [];
+const goalTiles = [];
+
+for (let y = 0; y < MAP_H; y++) {
+  map[y] = [];
+  for (let x = 0; x < MAP_W; x++) {
+    const ch = MAP_RAW[y][x];
+    if (ch === 'P') { playerStartX = x + 0.5; playerStartY = y + 0.5; map[y][x] = 0; }
+    else if (ch === 'S') { npcSpawns.push({x:x+0.5,y:y+0.5,type:'salesperson'}); map[y][x] = 0; }
+    else if (ch === 'A') { npcSpawns.push({x:x+0.5,y:y+0.5,type:'attendee'}); map[y][x] = 0; }
+    else if (ch === 'B') { npcSpawns.push({x:x+0.5,y:y+0.5,type:'boss'}); map[y][x] = 0; }
+    else if (ch === 'C') { powerupSpawns.push({x:x+0.5,y:y+0.5,type:'coffee'}); map[y][x] = 0; }
+    else if (ch === 'K') { powerupSpawns.push({x:x+0.5,y:y+0.5,type:'snack'}); map[y][x] = 0; }
+    else {
+      const val = parseInt(ch) || 0;
+      map[y][x] = val;
+      if (val === 5 || val === 6) goalTiles.push({x, y});
+    }
+  }
+}
+
+const WALL_COLORS = {
+  1: { main:'#3a5080', dark:'#2a3a5c' },
+  2: { main:'#7a5040', dark:'#5a3a2a' },
+  3: { main:'#508050', dark:'#3a5a3a' },
+  4: { main:'#ccaa44', dark:'#aa8830' },
+  5: { main:'#00dd88', dark:'#00aa66' },
+};
+
+let gameState = 'menu';
+let difficulty = 'normal';
+let player = {};
+let npcs = [];
+let powerups = [];
+let bloodSugar = 100;
+let score = 0;
+let badgesLost = 0;
+let coffeeTimer = 0;
+let frameCount = 0;
+let messageTimer = 0;
+const keys = {};
+let mouseDX = 0;
+let pointerLocked = false;
+
+function selectDifficulty(diff) {
+  difficulty = diff;
+  const nBtn = document.getElementById('diff-normal');
+  const hBtn = document.getElementById('diff-hard');
+  const desc = document.getElementById('diff-desc');
+  nBtn.classList.remove('active');
+  hBtn.classList.remove('active','hard-active');
+  if (diff === 'normal') {
+    nBtn.classList.add('active');
+    desc.textContent = '3 min blood sugar \u2022 Normal NPC speed';
+    desc.style.color = '#555';
+  } else {
+    hBtn.classList.add('active','hard-active');
+    desc.textContent = '100s blood sugar \u2022 Fast NPCs \u2022 More drain';
+    desc.style.color = '#ff6666';
+  }
+}
+
+function resetPlayer() {
+  player = { x: playerStartX, y: playerStartY, angle: Math.PI / 2, radius: 0.25 };
+}
+
+function createNPC(spawn) {
+  return {
+    x: spawn.x, y: spawn.y, startX: spawn.x, startY: spawn.y,
+    type: spawn.type, angle: Math.random() * Math.PI * 2,
+    speed: spawn.type === 'boss' ? NPC_SPEED * 0.6 : NPC_SPEED,
+    radius: 0.3, state: 'wander', stateTimer: Math.random() * 200,
+    detected: false, cooldown: 0, retreatTimer: 0, retreatAngle: 0,
+    bobPhase: Math.random() * Math.PI * 2,
+  };
+}
+
+function createPowerup(spawn) {
+  return { x: spawn.x, y: spawn.y, type: spawn.type, collected: false, bobPhase: Math.random() * Math.PI * 2 };
+}
+
+function initGame() {
+  resetPlayer();
+  bloodSugar = 100; score = 0; badgesLost = 0; coffeeTimer = 0; frameCount = 0;
+  npcs = npcSpawns.map(s => createNPC(s));
+  powerups = powerupSpawns.map(s => createPowerup(s));
+}
+
+function resize() {
+  const c = document.getElementById('game-area');
+  canvas.width = c.clientWidth;
+  canvas.height = c.clientHeight;
+}
+window.addEventListener('resize', resize);
+
+document.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === 'Escape' && gameState === 'playing') gameState = 'paused';
+  else if (e.key === 'Escape' && gameState === 'paused') gameState = 'playing';
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+canvas.addEventListener('click', () => {
+  if (gameState === 'playing' && !pointerLocked) canvas.requestPointerLock();
+});
+document.addEventListener('pointerlockchange', () => {
+  pointerLocked = document.pointerLockElement === canvas;
+});
+document.addEventListener('mousemove', e => {
+  if (pointerLocked && gameState === 'playing') {
+    mouseDX += Math.max(-35, Math.min(35, e.movementX));
+  }
+});
+
+function isWall(x, y) {
+  const mx = Math.floor(x), my = Math.floor(y);
+  if (mx < 0 || mx >= MAP_W || my < 0 || my >= MAP_H) return true;
+  const t = map[my][mx];
+  return t > 0 && t !== 6;
+}
+
+function isGoal(x, y) {
+  const mx = Math.floor(x), my = Math.floor(y);
+  if (mx < 0 || mx >= MAP_W || my < 0 || my >= MAP_H) return false;
+  return map[my][mx] === 5 || map[my][mx] === 6;
+}
+
+function distToGoal() {
+  let m = Infinity;
+  for (const g of goalTiles) {
+    const d = Math.sqrt((player.x-g.x-0.5)**2 + (player.y-g.y-0.5)**2);
+    if (d < m) m = d;
+  }
+  return m;
+}
+
+function update(dt) {
+  if (gameState !== 'playing') return;
+  frameCount++;
+
+  player.angle += mouseDX * MOUSE_SENS;
+  mouseDX = 0;
+  if (keys['arrowleft'] || keys['q']) player.angle -= ROT_SPEED * dt;
+  if (keys['arrowright']) player.angle += ROT_SPEED * dt;
+
+  let speed = MOVE_SPEED;
+  if (keys['shift']) speed *= SPRINT_MULT;
+  if (coffeeTimer > 0) { speed *= COFFEE_SPEED_MULT; coffeeTimer--; }
+
+  let mx = 0, my = 0;
+  if (keys['w'] || keys['arrowup']) { mx += Math.cos(player.angle); my += Math.sin(player.angle); }
+  if (keys['s'] || keys['arrowdown']) { mx -= Math.cos(player.angle); my -= Math.sin(player.angle); }
+  if (keys['a']) { mx += Math.cos(player.angle - Math.PI/2); my += Math.sin(player.angle - Math.PI/2); }
+  if (keys['d']) { mx -= Math.cos(player.angle - Math.PI/2); my -= Math.sin(player.angle - Math.PI/2); }
+
+  const len = Math.sqrt(mx*mx + my*my);
+  if (len > 0) {
+    mx = (mx/len) * speed * dt;
+    my = (my/len) * speed * dt;
+    const r = player.radius;
+    const nx = player.x + mx, ny = player.y + my;
+    if (!isWall(nx+r,player.y) && !isWall(nx-r,player.y) && !isWall(nx+r,player.y+r) && !isWall(nx-r,player.y-r) && !isWall(nx+r,player.y-r) && !isWall(nx-r,player.y+r)) player.x = nx;
+    if (!isWall(player.x,ny+r) && !isWall(player.x,ny-r) && !isWall(player.x+r,ny+r) && !isWall(player.x-r,ny-r) && !isWall(player.x+r,ny-r) && !isWall(player.x-r,ny+r)) player.y = ny;
+  }
+
+  const drainMult = keys['shift'] ? 1.3 : 1.0;
+  bloodSugar -= (difficulty === 'hard' ? BS_DRAIN_HARD : BS_DRAIN_RATE) * drainMult * dt;
+  bloodSugar = Math.max(0, bloodSugar);
+
+  // Goal proximity
+  const gd = distToGoal();
+  const gi = document.getElementById('goal-indicator');
+  if (gd < 12) {
+    gi.classList.add('visible');
+    gi.textContent = gd < 5 ? '\u25BC\u25BC LUNCH BUFFET RIGHT HERE! \u25BC\u25BC' : '\u25BC LUNCH BUFFET NEARBY \u25BC';
+    gi.style.fontSize = gd < 5 ? '13px' : '10px';
+  } else { gi.classList.remove('visible'); }
+
+  if (isGoal(player.x, player.y)) { gameOver(true); return; }
+  if (bloodSugar <= 0) { gameOver(false); return; }
+
+  updateNPCs(dt);
+  updatePowerups();
+
+  if (messageTimer > 0) { messageTimer -= dt; if (messageTimer <= 0) document.getElementById('message-display').classList.remove('visible'); }
+}
+
+function updateNPCs(dt) {
+  const hm = difficulty === 'hard' ? 1.3 : 1.0;
+  for (const npc of npcs) {
+    const dx = player.x - npc.x, dy = player.y - npc.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    npc.bobPhase += 0.04;
+    if (npc.cooldown > 0) npc.cooldown -= dt;
+    if (npc.retreatTimer > 0) npc.retreatTimer -= dt;
+    npc.detected = dist < NPC_DETECT_RANGE;
+
+    // Retreating
+    if (npc.retreatTimer > 0) {
+      npc.state = 'retreat';
+      const rx = Math.cos(npc.retreatAngle) * NPC_RETREAT_SPEED * dt;
+      const ry = Math.sin(npc.retreatAngle) * NPC_RETREAT_SPEED * dt;
+      const nr = npc.radius;
+      if (!isWall(npc.x+rx+nr, npc.y) && !isWall(npc.x+rx-nr, npc.y)) npc.x += rx;
+      if (!isWall(npc.x, npc.y+ry+nr) && !isWall(npc.x, npc.y+ry-nr)) npc.y += ry;
+      continue;
+    }
+
+    npc.stateTimer -= dt;
+    if (npc.stateTimer <= 0) {
+      if (npc.detected && npc.type !== 'attendee') {
+        npc.state = 'chase'; npc.stateTimer = 120 + Math.random() * 100;
+      } else {
+        npc.state = Math.random() < 0.3 ? 'idle' : 'wander';
+        npc.stateTimer = 80 + Math.random() * 150;
+        if (npc.state === 'wander') npc.angle = Math.random() * Math.PI * 2;
+      }
+    }
+
+    let nmx = 0, nmy = 0;
+    if (npc.state === 'chase') {
+      const a = Math.atan2(dy, dx);
+      nmx = Math.cos(a) * npc.speed * hm * dt;
+      nmy = Math.sin(a) * npc.speed * hm * dt;
+    } else if (npc.state === 'wander') {
+      nmx = Math.cos(npc.angle) * npc.speed * 0.35 * dt;
+      nmy = Math.sin(npc.angle) * npc.speed * 0.35 * dt;
+    }
+    const nr = npc.radius;
+    if (!isWall(npc.x+nmx+nr, npc.y) && !isWall(npc.x+nmx-nr, npc.y)) npc.x += nmx;
+    else npc.angle += Math.PI * 0.5;
+    if (!isWall(npc.x, npc.y+nmy+nr) && !isWall(npc.x, npc.y+nmy-nr)) npc.y += nmy;
+    else npc.angle += Math.PI * 0.5;
+
+    if (dist < 0.6 && npc.cooldown <= 0 && npc.retreatTimer <= 0) {
+      npc.retreatAngle = Math.atan2(npc.y - player.y, npc.x - player.x);
+      if (npc.type === 'salesperson') {
+        badgesLost++; score -= 50; bloodSugar -= 4;
+        showMessage("BADGE SCANNED! They got you.");
+        flashEffect('badge'); npc.cooldown = 300; npc.retreatTimer = NPC_RETREAT_DURATION;
+      } else if (npc.type === 'boss') {
+        bloodSugar -= 10; score -= 100;
+        showMessage("BOSS: 'Quick sync about Q3...'");
+        flashEffect('badge'); npc.cooldown = 400; npc.retreatTimer = NPC_RETREAT_DURATION * 1.5;
+      } else if (npc.type === 'attendee') {
+        bloodSugar -= 2;
+        showMessage("'So what's your threat model?'");
+        npc.cooldown = 180; npc.retreatTimer = NPC_RETREAT_DURATION * 0.6;
+      }
+    }
+  }
+}
+
+function updatePowerups() {
+  for (const pu of powerups) {
+    if (pu.collected) continue;
+    pu.bobPhase += 0.04;
+    const d = Math.sqrt((player.x-pu.x)**2 + (player.y-pu.y)**2);
+    if (d < 0.5) {
+      pu.collected = true;
+      if (pu.type === 'coffee') { coffeeTimer = COFFEE_BOOST_DURATION; score += 100; showMessage("COFFEE! Speed boost!"); flashEffect('coffee'); }
+      else { bloodSugar = Math.min(100, bloodSugar + 25); score += 50; showMessage("GRANOLA BAR! +25 Blood Sugar"); flashEffect('snack'); }
+    }
+  }
+}
+
+function showMessage(text) {
+  const el = document.getElementById('message-display');
+  el.textContent = text; el.classList.add('visible'); messageTimer = 150;
+}
+
+function flashEffect(type) {
+  const el = document.getElementById('flash-' + (type === 'badge' ? 'badge' : type));
+  if (!el) return;
+  el.style.opacity = '1';
+  setTimeout(() => el.style.opacity = '0', 250);
+}
+
+function render() {
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Sky
+  const sg = ctx.createLinearGradient(0, 0, 0, h/2);
+  sg.addColorStop(0, '#141824'); sg.addColorStop(1, '#252e48');
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h/2);
+
+  // Floor
+  const fg = ctx.createLinearGradient(0, h/2, 0, h);
+  fg.addColorStop(0, '#22222e'); fg.addColorStop(1, '#383848');
+  ctx.fillStyle = fg; ctx.fillRect(0, h/2, w, h/2);
+
+  const numRays = Math.min(w, 800);
+  const stripW = w / numRays;
+  const zBuffer = new Float32Array(numRays);
+
+  for (let i = 0; i < numRays; i++) {
+    const rayAngle = player.angle - HALF_FOV + (i / numRays) * FOV;
+    const rc = Math.cos(rayAngle), rs = Math.sin(rayAngle);
+    let mapX = Math.floor(player.x), mapY = Math.floor(player.y);
+    const ddx = Math.abs(1 / (rc || 0.00001)), ddy = Math.abs(1 / (rs || 0.00001));
+    let stepX, stepY, sdx, sdy;
+    if (rc < 0) { stepX = -1; sdx = (player.x - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - player.x) * ddx; }
+    if (rs < 0) { stepY = -1; sdy = (player.y - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - player.y) * ddy; }
+    let hit = false, side = 0, wallType = 1, steps = 50;
+    while (!hit && steps-- > 0) {
+      if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0; } else { sdy += ddy; mapY += stepY; side = 1; }
+      if (mapX >= 0 && mapX < MAP_W && mapY >= 0 && mapY < MAP_H) {
+        const t = map[mapY][mapX];
+        if (t > 0 && t !== 6) { hit = true; wallType = t; }
+      }
+    }
+    let perpDist = side === 0 ? sdx - ddx : sdy - ddy;
+    const corrDist = perpDist * Math.cos(rayAngle - player.angle);
+    zBuffer[i] = corrDist;
+    const wallH = Math.min(h * 2, h / (corrDist || 0.01));
+    const wallTop = (h - wallH) / 2;
+    const wc = WALL_COLORS[wallType] || WALL_COLORS[1];
+    const shade = side === 1 ? 0.7 : 1.0;
+    const ff = Math.max(0, 1 - corrDist / 30);
+    let wallX = side === 0 ? player.y + perpDist * rs : player.x + perpDist * rc;
+    wallX -= Math.floor(wallX);
+    const bc = side === 1 ? wc.dark : wc.main;
+    const cr = parseInt(bc.slice(1,3),16), cg = parseInt(bc.slice(3,5),16), cb = parseInt(bc.slice(5,7),16);
+    ctx.fillStyle = `rgb(${Math.floor(cr*shade*ff+14)},${Math.floor(cg*shade*ff+10)},${Math.floor(cb*shade*ff+14)})`;
+    ctx.fillRect(i * stripW, wallTop, stripW + 1, wallH);
+    if (wallX < 0.02 || wallX > 0.98) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(i*stripW, wallTop, stripW+1, wallH); }
+    if (wallType === 5) { ctx.fillStyle = `rgba(0,255,136,${(0.4+0.2*Math.sin(frameCount*0.04))*ff})`; ctx.fillRect(i*stripW,wallTop,stripW+1,wallH); }
+    if (wallType === 4) { ctx.fillStyle = `rgba(255,220,50,${(0.15+0.1*Math.sin(frameCount*0.03))*ff})`; ctx.fillRect(i*stripW,wallTop,stripW+1,wallH); }
+  }
+
+  // Sprites
+  const sprites = [];
+  for (const npc of npcs) {
+    if (npc.retreatTimer > NPC_RETREAT_DURATION * 0.7) continue;
+    const dx = npc.x-player.x, dy = npc.y-player.y;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    let alpha = 1.0;
+    if (npc.retreatTimer > 0) alpha = Math.max(0.1, npc.retreatTimer / NPC_RETREAT_DURATION);
+    sprites.push({dist, angle: Math.atan2(dy,dx)-player.angle, type:npc.type, obj:npc, cat:'npc', alpha});
+  }
+  for (const pu of powerups) {
+    if (pu.collected) continue;
+    const dx = pu.x-player.x, dy = pu.y-player.y;
+    sprites.push({dist: Math.sqrt(dx*dx+dy*dy), angle: Math.atan2(dy,dx)-player.angle, type:pu.type, obj:pu, cat:'pu', alpha:1});
+  }
+  sprites.sort((a,b) => b.dist - a.dist);
+
+  for (const sp of sprites) {
+    let ang = sp.angle;
+    while (ang < -Math.PI) ang += Math.PI*2;
+    while (ang > Math.PI) ang -= Math.PI*2;
+    if (Math.abs(ang) > HALF_FOV + 0.2) continue;
+    const sx = w/2 + (ang/HALF_FOV)*(w/2);
+    const sh = Math.min(h, h/(sp.dist||0.01)) * 0.8;
+    const sw = sh * 0.6;
+    const st = (h - sh) / 2;
+    const bi = Math.floor(sx / stripW);
+    if (bi >= 0 && bi < numRays && zBuffer[bi] < sp.dist - 0.1) continue;
+    const ff = Math.max(0.08, 1 - sp.dist / 28);
+    if (ff < 0.08) continue;
+    if (sp.cat === 'npc') drawNPC(ctx, sx, st, sw, sh, sp.type, sp.obj, ff * sp.alpha);
+    else drawPU(ctx, sx, st, sw, sh, sp.type, sp.obj, ff);
+  }
+
+  // Coffee lines
+  if (coffeeTimer > 0) {
+    ctx.strokeStyle = `rgba(139,90,43,${0.12+0.08*Math.sin(frameCount*0.15)})`;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 5; i++) { const sx = Math.random()*w; ctx.beginPath(); ctx.moveTo(sx,0); ctx.lineTo(sx+(Math.random()-0.5)*30,h); ctx.stroke(); }
+  }
+
+  // Vignette
+  const vg = ctx.createRadialGradient(w/2,h/2,h*0.4,w/2,h/2,h*0.9);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.45)');
+  ctx.fillStyle = vg; ctx.fillRect(0,0,w,h);
+
+  // Low BS warning
+  if (bloodSugar < 25) {
+    ctx.fillStyle = `rgba(255,0,0,${(0.08+0.08*Math.sin(frameCount*0.08))*(1-bloodSugar/25)})`;
+    ctx.fillRect(0,0,w,h);
+  }
+
+  if (gameState === 'paused') {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = '#00ff88'; ctx.font = '32px "Press Start 2P"'; ctx.textAlign = 'center';
+    ctx.fillText('PAUSED', w/2, h/2);
+    ctx.font = '12px "Press Start 2P"'; ctx.fillStyle = '#888';
+    ctx.fillText('Press ESC to resume', w/2, h/2+40);
+  }
+
+  // HUD
+  document.getElementById('blood-sugar-fill').style.width = bloodSugar+'%';
+  const bsEl = document.getElementById('hud-level');
+  bsEl.textContent = Math.ceil(bloodSugar);
+  bsEl.className = 'hud-value'+(bloodSugar<25?' danger':bloodSugar<50?' warning':'');
+  document.getElementById('hud-score').textContent = score;
+  document.getElementById('hud-badges').textContent = badgesLost;
+
+  renderMinimap();
+}
+
+function drawNPC(ctx, cx, top, w, h, type, npc, fog) {
+  const bob = Math.sin(npc.bobPhase) * 3;
+  const x = cx-w/2, y = top+bob;
+  ctx.globalAlpha = fog;
+
+  if (type === 'salesperson') {
+    ctx.fillStyle='#2244aa'; ctx.fillRect(x+w*0.2,y+h*0.35,w*0.6,h*0.45);
+    ctx.fillStyle='#ddb888'; ctx.beginPath(); ctx.arc(cx,y+h*0.25,w*0.22,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=`rgba(255,50,50,${0.5+0.5*Math.sin(frameCount*0.12)})`; ctx.fillRect(x+w*0.7,y+h*0.4,w*0.2,w*0.15);
+    ctx.strokeStyle='#ff4444'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cx-w*0.1,y+h*0.35); ctx.lineTo(cx,y+h*0.5); ctx.lineTo(cx+w*0.1,y+h*0.35); ctx.stroke();
+    ctx.fillStyle='#1a1a2a'; ctx.fillRect(x+w*0.25,y+h*0.78,w*0.18,h*0.2); ctx.fillRect(x+w*0.55,y+h*0.78,w*0.18,h*0.2);
+    if (npc.detected && fog>0.3 && npc.retreatTimer<=0) { ctx.fillStyle=`rgba(255,80,80,${fog})`; ctx.font=`${Math.max(8,Math.floor(w*0.18))}px "Press Start 2P"`; ctx.textAlign='center'; ctx.fillText('VENDOR',cx,y-5); }
+    if (npc.retreatTimer>0) { ctx.fillStyle=`rgba(255,255,100,${fog})`; ctx.font=`${Math.max(7,Math.floor(w*0.14))}px "Press Start 2P"`; ctx.textAlign='center'; ctx.fillText('GOT IT!',cx,y-5); }
+  } else if (type === 'boss') {
+    const bw=w*1.2, bx=cx-bw/2;
+    ctx.fillStyle='#444'; ctx.fillRect(bx+bw*0.15,y+h*0.3,bw*0.7,h*0.5);
+    ctx.fillStyle='#ddaa88'; ctx.beginPath(); ctx.arc(cx,y+h*0.2,w*0.26,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#333'; ctx.lineWidth=3; ctx.beginPath();
+    ctx.moveTo(cx-w*0.15,y+h*0.16); ctx.lineTo(cx-w*0.05,y+h*0.19);
+    ctx.moveTo(cx+w*0.15,y+h*0.16); ctx.lineTo(cx+w*0.05,y+h*0.19); ctx.stroke();
+    ctx.fillStyle='#cc2222'; ctx.beginPath(); ctx.moveTo(cx,y+h*0.32); ctx.lineTo(cx-w*0.06,y+h*0.38); ctx.lineTo(cx,y+h*0.55); ctx.lineTo(cx+w*0.06,y+h*0.38); ctx.fill();
+    ctx.fillStyle='#2a2a2a'; ctx.fillRect(bx+bw*0.2,y+h*0.78,bw*0.2,h*0.2); ctx.fillRect(bx+bw*0.58,y+h*0.78,bw*0.2,h*0.2);
+    if (npc.detected && fog>0.3 && npc.retreatTimer<=0) { ctx.fillStyle=`rgba(255,200,50,${fog})`; ctx.font=`${Math.max(8,Math.floor(w*0.2))}px "Press Start 2P"`; ctx.textAlign='center'; ctx.fillText('BOSS',cx,y-5); }
+    if (npc.retreatTimer>0) { ctx.fillStyle=`rgba(255,255,100,${fog})`; ctx.font=`${Math.max(7,Math.floor(w*0.14))}px "Press Start 2P"`; ctx.textAlign='center'; ctx.fillText('meeting!',cx,y-5); }
+  } else {
+    ctx.fillStyle='#336644'; ctx.fillRect(x+w*0.2,y+h*0.3,w*0.6,h*0.45);
+    ctx.fillStyle='#2a5533'; ctx.beginPath(); ctx.arc(cx,y+h*0.28,w*0.25,Math.PI,0); ctx.fill();
+    ctx.fillStyle='#ddcc99'; ctx.beginPath(); ctx.arc(cx,y+h*0.22,w*0.18,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillRect(cx-w*0.08,y+h*0.5,w*0.16,w*0.12);
+    ctx.fillStyle='#2a4433'; ctx.fillRect(x+w*0.25,y+h*0.73,w*0.18,h*0.2); ctx.fillRect(x+w*0.55,y+h*0.73,w*0.18,h*0.2);
+    if (npc.detected && fog>0.4 && npc.retreatTimer<=0) { ctx.fillStyle=`rgba(255,255,255,${fog*0.7})`; ctx.font=`${Math.max(7,Math.floor(w*0.14))}px "Press Start 2P"`; ctx.textAlign='center'; ctx.fillText('blah blah',cx,y-5); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawPU(ctx, cx, top, w, h, type, pu, fog) {
+  const bob = Math.sin(pu.bobPhase)*6, size = w*0.6;
+  const y = top+h*0.3+bob, x = cx-size/2;
+  ctx.globalAlpha = fog;
+  if (type === 'coffee') {
+    ctx.fillStyle='#8B5E3C'; ctx.fillRect(x,y,size,size*1.2);
+    ctx.fillStyle='#fff'; ctx.fillRect(x+size*0.1,y+size*0.1,size*0.8,size*0.3);
+    ctx.strokeStyle=`rgba(255,255,255,${0.3+0.3*Math.sin(frameCount*0.08)})`; ctx.lineWidth=2;
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(x+size*0.2+i*size*0.3,y);ctx.quadraticCurveTo(x+size*0.3+i*size*0.3,y-size*0.4,x+size*0.2+i*size*0.3,y-size*0.7);ctx.stroke();}
+    const gl=ctx.createRadialGradient(cx,y+size*0.6,0,cx,y+size*0.6,size);
+    gl.addColorStop(0,`rgba(200,150,50,${0.2*fog})`); gl.addColorStop(1,'rgba(200,150,50,0)');
+    ctx.fillStyle=gl; ctx.fillRect(cx-size,y-size*0.5,size*2,size*2.5);
+  } else {
+    ctx.fillStyle='#D4A030'; const bw=size*1.2,bh=size*0.5;
+    ctx.fillRect(cx-bw/2,y,bw,bh); ctx.fillStyle='#C08820'; ctx.fillRect(cx-bw/2+2,y+2,bw-4,bh-4);
+    ctx.fillStyle='#00ff88'; ctx.font=`${Math.floor(size*0.5)}px "Press Start 2P"`; ctx.textAlign='center'; ctx.fillText('+',cx,y-4);
+    const gl=ctx.createRadialGradient(cx,y+bh/2,0,cx,y+bh/2,size);
+    gl.addColorStop(0,`rgba(0,255,136,${0.15*fog})`); gl.addColorStop(1,'rgba(0,255,136,0)');
+    ctx.fillStyle=gl; ctx.fillRect(cx-size,y-size*0.5,size*2,size*2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function renderMinimap() {
+  const mw=minimapCanvas.width, mh=minimapCanvas.height, scale=mw/14;
+  const ox=player.x-7, oy=player.y-7;
+  minimapCtx.fillStyle='rgba(0,0,0,0.9)'; minimapCtx.fillRect(0,0,mw,mh);
+  for(let y=0;y<MAP_H;y++) for(let x=0;x<MAP_W;x++){
+    const sx=(x-ox)*scale, sy=(y-oy)*scale;
+    if(sx<-scale||sx>mw+scale||sy<-scale||sy>mh+scale) continue;
+    const t=map[y][x];
+    if(t===5||t===6) minimapCtx.fillStyle='#00ff88';
+    else if(t===4) minimapCtx.fillStyle='#aa8830';
+    else if(t>0) minimapCtx.fillStyle='#334';
+    else minimapCtx.fillStyle='#1a1a22';
+    minimapCtx.fillRect(sx,sy,scale,scale);
+  }
+  for(const npc of npcs){
+    if(npc.retreatTimer>NPC_RETREAT_DURATION*0.5) continue;
+    const sx=(npc.x-ox)*scale, sy=(npc.y-oy)*scale;
+    if(sx<0||sx>mw||sy<0||sy>mh) continue;
+    minimapCtx.fillStyle=npc.type==='salesperson'?'#ff4444':npc.type==='boss'?'#ffaa00':'#44aa44';
+    minimapCtx.beginPath(); minimapCtx.arc(sx,sy,3,0,Math.PI*2); minimapCtx.fill();
+  }
+  for(const pu of powerups){
+    if(pu.collected) continue;
+    const sx=(pu.x-ox)*scale, sy=(pu.y-oy)*scale;
+    if(sx<0||sx>mw||sy<0||sy>mh) continue;
+    minimapCtx.fillStyle=pu.type==='coffee'?'#8B5E3C':'#D4A030';
+    minimapCtx.fillRect(sx-2,sy-2,5,5);
+  }
+  const px=(player.x-ox)*scale, py=(player.y-oy)*scale;
+  minimapCtx.fillStyle='#00ccff'; minimapCtx.beginPath(); minimapCtx.arc(px,py,4,0,Math.PI*2); minimapCtx.fill();
+  minimapCtx.strokeStyle='#00ccff'; minimapCtx.lineWidth=2; minimapCtx.beginPath();
+  minimapCtx.moveTo(px,py); minimapCtx.lineTo(px+Math.cos(player.angle)*12,py+Math.sin(player.angle)*12); minimapCtx.stroke();
+}
+
+function startGame() {
+  document.getElementById('menu-screen').classList.add('hidden');
+  document.getElementById('gameover-screen').classList.add('hidden');
+  gameState = 'playing'; initGame(); canvas.requestPointerLock();
+}
+
+function gameOver(won) {
+  gameState = 'gameover';
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.getElementById('goal-indicator').classList.remove('visible');
+  const r = document.getElementById('gameover-result'), d = document.getElementById('gameover-detail');
+  if (won) {
+    r.textContent = 'LUNCH ACQUIRED!'; r.className = 'result win';
+    score += Math.ceil(bloodSugar) * 10;
+    d.textContent = `You made it to the buffet! Blood sugar: ${Math.ceil(bloodSugar)}%. Badges scanned: ${badgesLost}. Final score: ${score}.`;
+  } else {
+    r.textContent = 'BLOOD SUGAR CRASH'; r.className = 'result lose';
+    d.textContent = `You collapsed in aisle 7 near the Palo Alto Networks booth. A salesperson scanned your badge while you were down. Badges lost: ${badgesLost}. Score: ${score}.`;
+  }
+  document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+function restartGame() {
+  document.getElementById('gameover-screen').classList.add('hidden');
+  gameState = 'playing'; initGame(); canvas.requestPointerLock();
+}
+
+function showMenu() {
+  document.getElementById('gameover-screen').classList.add('hidden');
+  document.getElementById('menu-screen').classList.remove('hidden');
+  gameState = 'menu';
+}
+
+let prevTs = 0, fpsA = 0, fpsF = 0;
+function gameLoop(ts) {
+  if (!prevTs) prevTs = ts;
+  const raw = (ts - prevTs) / 16.67;
+  const dt = Math.min(raw, 2.5);
+  prevTs = ts;
+  fpsA += ts - (prevTs - raw*16.67); fpsF++;
+  if (fpsF >= 30) { document.getElementById('fps-counter').textContent = Math.round(fpsF/fpsA*1000)+' FPS'; fpsA=0; fpsF=0; }
+  if (gameState==='playing'||gameState==='paused') { update(dt); render(); }
+  requestAnimationFrame(gameLoop);
+}
+
+resize();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
